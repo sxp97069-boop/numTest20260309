@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數字記錄系統</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>數字記錄系統</h1>
+        <p>請輸入一個數字並點擊送出</p>
+        
+        <form id="numberForm" class="form-group">
+            <input type="number" id="numberInput" placeholder="輸入整數..." required>
+            <button type="submit">送出</button>
+        </form>
+
+        <div id="message" class="message"></div>
+        
+        <div class="nav">
+            <a href="/admin">前往管理後台</a>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('numberForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const value = document.getElementById('numberInput').value;
+            const messageDiv = document.getElementById('message');
+            
+            if (!value) {
+                messageDiv.textContent = "請輸入數字";
+                messageDiv.className = "message error";
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/numbers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value: parseInt(value) })
+                });
+
+                const result = await response.json();
+                if (response.ok) {
+                    messageDiv.textContent = "資料送出成功！";
+                    messageDiv.className = "message success";
+                    document.getElementById('numberInput').value = '';
+                } else {
+                    messageDiv.textContent = "錯誤: " + (result.detail || "未知錯誤");
+                    messageDiv.className = "message error";
+                }
+            } catch (error) {
+                messageDiv.textContent = "傳送失敗，請確認伺服器狀態。";
+                messageDiv.className = "message error";
+            }
+        });
+    </script>
+</body>
+</html>

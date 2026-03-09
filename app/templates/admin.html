@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理後台 - 即時監測</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- 引入 Supabase CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+    <div class="container admin-container">
+        <h1>管理後台 (Realtime)</h1>
+        <p>顯示最新 50 筆紀錄 (數字 >= 55 標示為危險)</p>
+
+        <div class="status-indicator">
+            <span class="status-box normal">正常 (< 55)</span>
+                    <span class="status-box danger">危險 (>= 55)</span>
+        </div>
+
+        <table id="numberTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>數值</th>
+                    <th>建立時間</th>
+                    <th>狀態</th>
+                </tr>
+            </thead>
+            <tbody id="numbersList">
+                <!-- 資料將由 JS 動態插入 -->
+            </tbody>
+        </table>
+
+        <div class="nav">
+            <a href="/">返回輸入頁面</a>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "{{ supabase_url }}";
+        const SUPABASE_ANON_KEY = "{{ supabase_anon_key }}";
+
+        let supabaseClient;
+        if (SUPABASE_URL && SUPABASE_ANON_KEY && SUPABASE_URL !== "None" && SUPABASE_ANON_KEY !== "None") {
+            supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+
+        const numbersList = document.getElementById('numbersList');
+
+        function createRow(data) {
+            const tr = document.createElement('tr');
+            const isDanger = data.value >= 55;
+            tr.className = isDanger ? 'row-danger' : 'row-normal';
+
+            tr.innerHTML = `
+                <td>${data.id}</td>
+                <td>${data.value}</td>
+                <td>${new Date(data.created_at).toLocaleString()}</td>
+                <td><strong>${isDanger ? '危險' : '正常'}</strong></td>
+            `;
+            return tr;
+        }
+
+        async function fetchInitialData() {
+            try {
+                const response = await fetch('/api/numbers');
+                const data = await response.json();
+                numbersList.innerHTML = '';
+                data.forEach(item => {
+                    numbersList.appendChild(createRow(item));
+                });
+            } catch (error) {
+                console.error("無法載入初始資料:", error);
+            }
+        }
+
+        function initRealtime() {
+            if (!supabaseClient) {
+                console.warn("Supabase 客戶端未初始化，Realtime 功能不可用。");
+                return;
+            }
+
+            // 訂閱 numbers 資料表的 INSERT 事件
+            supabaseClient
+                .channel('public:numbers')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'numbers' }, (payload) => {
+                    console.log('收到新資料:', payload.new);
+                    // 將新資料插入到列表最上方
+                    const newRow = createRow(payload.new);
+                    numbersList.insertBefore(newRow, numbersList.firstChild);
+
+                    // 保持最多 50 筆
+                    if (numbersList.children.length > 50) {
+                        numbersList.removeChild(numbersList.lastChild);
+                    }
+                })
+                .subscribe();
+        }
+
+        fetchInitialData();
+        initRealtime();
+    </script>
+</body>
+
+</html>
